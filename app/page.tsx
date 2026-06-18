@@ -49,6 +49,10 @@ const TONES = [
   { value: '专业', label: '专业' },
   { value: '友善', label: '友善' },
   { value: '坚定且依据规定', label: '坚定且依据规定' },
+  { value: '简短直接', label: '简短直接' },
+  { value: '亲切本土', label: '亲切本土' },
+  { value: '口语随性', label: '口语随性' },
+  { value: '道歉优先', label: '道歉优先' },
 ];
 
 const RISK_LEVELS = [
