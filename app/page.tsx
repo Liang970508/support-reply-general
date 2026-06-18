@@ -168,6 +168,7 @@ export default function Page() {
   const [checked, setChecked] = useState<Set<number>>(new Set());
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [emailStatus, setEmailStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
 
   useEffect(() => {
     setHistory(loadHistory());
@@ -226,6 +227,35 @@ export default function Page() {
       setError('生成失败，请重试。');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const sendEscalationEmail = async () => {
+    if (!output) return;
+    setEmailStatus('sending');
+    try {
+      const res = await fetch('/api/escalate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          caseId: form.caseId,
+          customerId: form.customerId,
+          issueType: form.issueType,
+          riskLevel: form.riskLevel,
+          assignedTeam: output.assignedTeam,
+          recommendedStatus: output.recommendedStatus,
+          internalNote: output.internalNote,
+          escalationChecklist: output.escalationChecklist,
+          highRiskWarning: output.highRiskWarning,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || data.error) throw new Error(data.error);
+      setEmailStatus('sent');
+      setTimeout(() => setEmailStatus('idle'), 4000);
+    } catch {
+      setEmailStatus('error');
+      setTimeout(() => setEmailStatus('idle'), 4000);
     }
   };
 
@@ -389,6 +419,31 @@ export default function Page() {
                       <path d="M8 6v3.5M8 11.5v.5" stroke="#f87171" strokeWidth="1.2" strokeLinecap="round"/>
                     </svg>
                     <p className="text-[12.5px] text-red-300 leading-relaxed">{output.highRiskWarning}</p>
+                  </div>
+                )}
+
+                {/* Escalation email button */}
+                {(form.riskLevel === '高' || form.riskLevel === '紧急') && (
+                  <div className="flex items-center justify-between bg-red-500/5 border border-red-500/20 rounded-lg px-4 py-2.5">
+                    <span className="text-[12px] text-red-300">此案件需要上报主管</span>
+                    <button
+                      onClick={sendEscalationEmail}
+                      disabled={emailStatus === 'sending' || emailStatus === 'sent'}
+                      className="flex items-center gap-1.5 text-[12px] px-3 py-1.5 rounded border transition-all disabled:cursor-not-allowed
+                        bg-red-500/10 border-red-500/35 text-red-300 hover:bg-red-500/20
+                        disabled:opacity-50"
+                    >
+                      {emailStatus === 'sending' && (
+                        <span className="w-3 h-3 border border-red-300/30 border-t-red-300 rounded-full animate-spin inline-block" />
+                      )}
+                      {emailStatus === 'sent' && (
+                        <svg width="10" height="8" viewBox="0 0 10 8" fill="none"><path d="M1 4L3.5 6.5L9 1" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                      )}
+                      {emailStatus === 'idle' && (
+                        <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><rect x="1" y="2" width="10" height="8" rx="1.5" stroke="currentColor" strokeWidth="1"/><path d="M1 4l5 3 5-3" stroke="currentColor" strokeWidth="1"/></svg>
+                      )}
+                      {emailStatus === 'sending' ? '发送中…' : emailStatus === 'sent' ? '已发送' : emailStatus === 'error' ? '发送失败，重试' : '发送升级邮件'}
+                    </button>
                   </div>
                 )}
 
